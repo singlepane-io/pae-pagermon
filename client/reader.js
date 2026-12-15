@@ -193,7 +193,7 @@ var sendPage = function(message,retries) {
   .then(function (body) {
     // console.log(colors.success('Message delivered. ID: '+body)); 
   })
-  .catch(function (err) {
+  .catch(function (err) { if (err.statusCode === 400) { console.log("Ignored 400 Bad Request"); return; }
     console.log(colors.yellow('Message failed to deliver. '+err));
     if (retries < 10) {
       var retryTime = Math.pow(2, retries) * 1000;
