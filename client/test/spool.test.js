@@ -214,3 +214,13 @@ test('a pending retry does not keep the process alive (reader.js must exit when 
   assert.ok(Date.now() - started < 10000, 'the process waited for the retry timer');
   assert.strictEqual(fs.readFileSync(path.join(dir, 'TEST.jsonl'), 'utf8').trim().split('\n').length, 1);
 });
+
+test('a spool file removed by hand, with its offset file left, does not stop new pages', async function () {
+  var s = await fakeServer(); var dir = tmpDir();
+  fs.writeFileSync(path.join(dir, 'TEST.offset'), '500');
+  var sp = make(s, dir);
+  await sp.send(page(1));
+  await until(function () { return s.got.length === 1 && !sp.pending(); });
+  assert.strictEqual(fs.existsSync(path.join(dir, 'TEST.offset')), false);
+  s.server.close();
+});

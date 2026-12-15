@@ -52,6 +52,11 @@ exports.createSpool = function (opts) {
   // A power cut can leave a line without its newline. Cut it off, or the next line joins it.
   (function repair() {
     var n = size();
+    if (readOffset() > n) {
+      // The spool was removed or cut by hand: an offset past its end would hide new pages.
+      fs.unlinkSync(offsetFile);
+      log('Spool: removed an offset past the end of ' + file);
+    }
     if (n === 0) return;
     var data = fs.readFileSync(file);
     var end = data.lastIndexOf(0x0a) + 1;
@@ -92,13 +97,13 @@ exports.createSpool = function (opts) {
     function next() {
       var stop = data.indexOf(0x0a, offset);
       if (stop < 0) {
-        data = fs.readFileSync(file);
+        try { data = fs.readFileSync(file); } catch (e) { data = Buffer.alloc(0); }   // removed by hand
         stop = data.indexOf(0x0a, offset);
       }
       if (stop < 0) {
         // Delivered all. The read, the check and the truncate run with no await between
         // them, so no page can be appended in between.
-        fs.truncateSync(file, 0);
+        fs.writeFileSync(file, '');
         try { fs.unlinkSync(offsetFile); } catch (e) { /* none yet */ }
         if (sent > 0) log('Spool: delivered ' + sent + ' pages, spool is empty');
         return Promise.resolve(true);
