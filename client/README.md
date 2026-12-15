@@ -29,6 +29,16 @@ Some environments prepend pager messages with a timestamp - by default reader.js
 
 Check the samples dir for example usage.
 
+### Spool for pages the server did not take
+
+If a POST fails (server down, no route, HTTP error other than 400), reader.js appends the page to
+`<spoolDir>/<identifier>.jsonl` (default `spoolDir`: `/var/spool/pagermon`). It sends the spool
+again every 30 seconds, oldest first, with no retry limit, and keeps each page's original
+`datetime`. While the spool holds pages, new pages go to its end, so the server gets them in order.
+The spool survives a restart and a power cut. A 400 answer (empty message) drops the page.
+
+Tests: `node --test test/spool.test.js` (Node 18 or later, no npm install needed).
+
 ### Import.js
 
 The `import.js` script can be used to import capcode aliases from PDW filters.ini or a generic CSV file.

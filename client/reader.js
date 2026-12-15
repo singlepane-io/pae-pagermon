@@ -170,7 +170,7 @@ rl.on('line', (line) => {
       datetime: datetime,
       source: identifier
     };
-    sendPage(form, 0);
+    spool.send(form);
   } else {
     console.log(colors.red(time+': ')+colors.grey(line));
   }
@@ -178,8 +178,10 @@ rl.on('line', (line) => {
   console.log('Input died!');
 });
 
-var sendPage = function(message,retries) {
-  var options = {
+// Pages that fail to POST go to a spool on disk and are sent again, oldest first, until the
+// server takes them (spool.js). The spool survives a restart and a power cut.
+var postPage = function(form) {
+  return rp({
     method: 'POST',
     uri: uri,
     headers: {
@@ -187,24 +189,15 @@ var sendPage = function(message,retries) {
       'User-Agent': 'PagerMon reader.js',
       apikey: apikey
     },
-    form: message
-  };
-  rp(options)
-  .then(function (body) {
-    // console.log(colors.success('Message delivered. ID: '+body)); 
-  })
-  .catch(function (err) { if (err.statusCode === 400) { console.log("Ignored 400 Bad Request"); return; }
-    console.log(colors.yellow('Message failed to deliver. '+err));
-    if (retries < 10) {
-      var retryTime = Math.pow(2, retries) * 1000;
-      retries++;
-      console.log(colors.yellow(`Retrying in ${retryTime} ms`));
-      setTimeout(sendPage, retryTime, message, retries);
-    } else {
-      console.log(colors.yellow('Message failed to deliver after 10 retries, giving up'));
-    }
+    form: form
   });
 };
+var spool = require('./spool.js').createSpool({
+  dir: nconf.get('spoolDir') || '/var/spool/pagermon',
+  identifier: identifier,
+  post: postPage,
+  log: function (text) { console.log(colors.yellow(text)); }
+});
 
 var padDigits = function(number, digits) {
     return Array(Math.max(digits - String(number).length + 1, 0)).join(0) + number;
